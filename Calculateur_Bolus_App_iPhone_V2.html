@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Bolus">
+<meta name="theme-color" content="#0f172a">
+<title>Calculateur Bolus</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f1f5f9;color:#0f172a;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
+main{max-width:520px;margin:auto;padding:14px 14px 92px}
+h1{font-size:22px;margin:8px 0 4px}
+.small{font-size:13px;color:#64748b;line-height:1.35}
+.card{background:#fff;border:1px solid #e2e8f0;border-radius:18px;padding:14px;margin:12px 0;box-shadow:0 4px 16px rgba(15,23,42,.06)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+label{display:block;font-weight:700;font-size:14px;margin:10px 0 5px}
+input,select{width:100%;padding:12px;border:1px solid #e2e8f0;border-radius:12px;font-size:20px;background:#fff;color:#0f172a}
+input[readonly]{background:#f8fafc;color:#475569}
+details summary{font-weight:850;cursor:pointer;padding:4px 0}
+.result{text-align:center;padding:16px 10px}
+.dose{font-size:56px;line-height:1;font-weight:950;color:#2563eb;margin-top:6px}
+.badge{display:inline-block;padding:4px 8px;border-radius:999px;background:#dbeafe;color:#1e40af;font-size:13px;font-weight:750}
+.line{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid #e2e8f0;font-size:15px}
+.line span:first-child{color:#64748b}
+.injTitle{font-weight:850;margin-top:10px;color:#334155}
+.historyItem{border-top:1px solid #e2e8f0;padding:9px 0;font-size:14px}
+button{width:100%;border:0;border-radius:14px;padding:14px;font-size:17px;font-weight:850;color:#fff;background:#2563eb;margin-top:10px}
+button.secondary{background:#334155}
+button.danger{background:#dc2626}
+.warn{background:#fff7ed;border-left:5px solid #f97316;color:#7c2d12}
+.footer{position:fixed;left:0;right:0;bottom:0;background:rgba(255,255,255,.95);border-top:1px solid #e2e8f0;backdrop-filter:blur(8px)}
+.footerInner{max-width:520px;margin:auto;padding:10px 14px}
+</style>
+</head>
+<body>
+<main>
+<h1>💉 Calculateur Bolus</h1>
+<div class="small">Calcul local sur l’iPhone. Aucune donnée envoyée. Outil personnel non médical.</div>
+
+<section class="card">
+  <div class="grid2">
+    <div><label>Heure</label><input id="mealH" type="number" inputmode="numeric" min="0" max="23" value="7"></div>
+    <div><label>Minutes</label><input id="mealM" type="number" inputmode="numeric" min="0" max="59" value="30"></div>
+  </div>
+
+  <label>Glycémie actuelle (mg/dL)</label>
+  <input id="gly" type="number" inputmode="decimal" value="154">
+
+  <label>Glucides (g)</label>
+  <input id="carbs" type="number" inputmode="decimal" value="50">
+
+  <label>Réduction sport / collation</label>
+  <select id="reduction">
+    <option value="0">0 %</option>
+    <option value="0.1">10 %</option>
+    <option value="0.2">20 %</option>
+    <option value="0.3">30 %</option>
+    <option value="0.4">40 %</option>
+    <option value="0.5">50 %</option>
+  </select>
+</section>
+
+<section class="card result">
+  <div class="small">Dose théorique proposée</div>
+  <div class="dose" id="dose">—</div>
+  <div><span class="badge" id="ratioBadge">Ratio : —</span></div>
+</section>
+
+<section class="card">
+  <div class="line"><span>Bolus repas</span><strong id="mealBolus">—</strong></div>
+  <div class="line"><span>Correction glycémie</span><strong id="correction">—</strong></div>
+  <div class="line"><span>IOB déduite</span><strong id="iobLine">—</strong></div>
+  <div class="line"><span>Réduction</span><strong id="redLine">—</strong></div>
+  <div class="line"><span>Avant arrondi</span><strong id="rawDose">—</strong></div>
+</section>
+
+<section class="card">
+  <details>
+    <summary>Insuline active / IOB</summary>
+
+    <div class="grid2">
+      <div>
+        <label>Durée action Humalog (h)</label>
+        <input id="duration" type="number" inputmode="decimal" step="0.1" value="3">
+      </div>
+      <div>
+        <label>IOB totale</label>
+        <input id="iobTotal" readonly value="0.0 U">
+      </div>
+    </div>
+
+    <div class="injTitle">Injection 1</div>
+    <div class="grid3">
+      <div><label>Heure</label><input id="i1h" type="number" inputmode="numeric" min="0" max="23"></div>
+      <div><label>Min</label><input id="i1m" type="number" inputmode="numeric" min="0" max="59"></div>
+      <div><label>Dose</label><input id="i1d" type="number" inputmode="decimal" step="0.1"></div>
+    </div>
+
+    <div class="injTitle">Injection 2</div>
+    <div class="grid3">
+      <div><label>Heure</label><input id="i2h" type="number" inputmode="numeric" min="0" max="23"></div>
+      <div><label>Min</label><input id="i2m" type="number" inputmode="numeric" min="0" max="59"></div>
+      <div><label>Dose</label><input id="i2d" type="number" inputmode="decimal" step="0.1"></div>
+    </div>
+  </details>
+</section>
+
+<section class="card">
+  <details>
+    <summary>Paramètres</summary>
+    <div class="grid2">
+      <div><label>Cible glycémie</label><input id="target" type="number" inputmode="decimal" value="110"></div>
+      <div><label>Facteur correction</label><input id="isf" type="number" inputmode="decimal" value="40"></div>
+    </div>
+    <div class="grid3">
+      <div><label>Ratio matin</label><input id="r1" type="number" inputmode="decimal" step="0.1" value="8"></div>
+      <div><label>Ratio midi</label><input id="r2" type="number" inputmode="decimal" step="0.1" value="9"></div>
+      <div><label>Ratio soir</label><input id="r3" type="number" inputmode="decimal" step="0.1" value="8"></div>
+    </div>
+    <label>Ratio manuel ponctuel (g/U)</label>
+    <input id="manualRatio" type="number" inputmode="decimal" step="0.1" placeholder="vide = ratio auto">
+    <div class="small">Matin avant 11h30, midi 11h30–14h59, soir dès 15h00.</div>
+  </details>
+</section>
+
+<section class="card">
+  <details>
+    <summary>Historique local</summary>
+    <div id="history" class="small">Aucun historique.</div>
+    <button class="danger" onclick="clearHistory()">Effacer l’historique</button>
+  </details>
+</section>
+
+<section class="card warn small">
+  Outil d’aide personnel non médical. Il ne remplace pas ton endocrinologue ni un dispositif médical validé.
+</section>
+</main>
+
+<div class="footer">
+  <div class="footerInner grid2">
+    <button class="secondary" onclick="resetInputs()">RESET</button>
+    <button onclick="saveCurrent()">Enregistrer</button>
+  </div>
+</div>
+
+<script>
+const ids=["mealH","mealM","gly","carbs","reduction","duration","i1h","i1m","i1d","i2h","i2m","i2d","target","isf","r1","r2","r3","manualRatio"];
+ids.forEach(id=>{document.getElementById(id).addEventListener("input",calculate);document.getElementById(id).addEventListener("change",calculate);});
+
+function val(id){const raw=String(document.getElementById(id).value||"").replace(",",".");const n=parseFloat(raw);return isNaN(n)?0:n}
+function has(id){return String(document.getElementById(id).value||"").trim()!==""}
+function fmtU(n){return (Math.round(n*100)/100).toLocaleString("fr-FR",{minimumFractionDigits:1,maximumFractionDigits:2})+" U"}
+function clamp(n,min,max){return Math.min(max,Math.max(min,n))}
+function minutes(h,m){return clamp(h,0,23)*60+clamp(m,0,59)}
+
+function autoRatio(){
+  const t=minutes(val("mealH"),val("mealM"));
+  if(t<11*60+30)return val("r1")||8;
+  if(t<15*60)return val("r2")||9;
+  return val("r3")||8;
+}
+
+function iobFor(p){
+  if(!has(p+"h")||!has(p+"m")||!has(p+"d"))return 0;
+  const meal=minutes(val("mealH"),val("mealM"));
+  const inj=minutes(val(p+"h"),val(p+"m"));
+  let elapsed=(meal-inj)/60;
+  if(elapsed<0)elapsed+=24;
+  const dur=Math.max(0.1,val("duration")||3);
+  const dose=Math.max(0,val(p+"d"));
+  return Math.max(0,dose*(1-elapsed/dur));
+}
+
+function calculate(){
+  const gly=val("gly");
+  const carbs=val("carbs");
+  const target=val("target")||110;
+  const isf=val("isf")||40;
+  const ratio=has("manualRatio")?val("manualRatio"):autoRatio();
+  const red=val("reduction");
+  const iob=iobFor("i1")+iobFor("i2");
+  const meal=ratio>0?carbs/ratio:0;
+  const corr=isf>0?(gly-target)/isf:0;
+  const before=Math.max(0,meal+corr-iob);
+  const after=Math.max(0,before*(1-red));
+  const rounded=Math.round(after*2)/2;
+
+  document.getElementById("iobTotal").value=fmtU(iob);
+  document.getElementById("dose").textContent=fmtU(rounded);
+  document.getElementById("ratioBadge").textContent=(has("manualRatio")?"Ratio manuel : ":"Ratio auto : ")+"1 U / "+ratio+" g";
+  document.getElementById("mealBolus").textContent=fmtU(meal);
+  document.getElementById("correction").textContent=fmtU(corr);
+  document.getElementById("iobLine").textContent="- "+fmtU(iob);
+  document.getElementById("redLine").textContent=Math.round(red*100)+" %";
+  document.getElementById("rawDose").textContent=fmtU(after);
+  saveSettings();
+}
+
+function saveSettings(){
+  const s={};
+  ["target","isf","r1","r2","r3","duration"].forEach(id=>s[id]=document.getElementById(id).value);
+  localStorage.setItem("bolus_settings_v2",JSON.stringify(s));
+}
+function loadSettings(){
+  try{
+    const s=JSON.parse(localStorage.getItem("bolus_settings_v2")||"{}");
+    Object.keys(s).forEach(id=>{if(document.getElementById(id))document.getElementById(id).value=s[id]});
+  }catch(e){}
+}
+function resetInputs(){
+  ["mealH","mealM","gly","carbs","manualRatio","i1h","i1m","i1d","i2h","i2m","i2d"].forEach(id=>document.getElementById(id).value="");
+  document.getElementById("reduction").value="0";
+  calculate();
+}
+function saveCurrent(){
+  const item={date:new Date().toLocaleString("fr-FR"),gly:val("gly"),carbs:val("carbs"),dose:document.getElementById("dose").textContent,iob:document.getElementById("iobTotal").value,reduction:document.getElementById("redLine").textContent};
+  const hist=JSON.parse(localStorage.getItem("bolus_history_v2")||"[]");
+  hist.unshift(item);
+  localStorage.setItem("bolus_history_v2",JSON.stringify(hist.slice(0,30)));
+  renderHistory();
+}
+function renderHistory(){
+  const hist=JSON.parse(localStorage.getItem("bolus_history_v2")||"[]");
+  const el=document.getElementById("history");
+  if(!hist.length){el.innerHTML="Aucun historique.";return}
+  el.innerHTML=hist.map(x=>`<div class="historyItem"><strong>${x.date}</strong><br>Gly ${x.gly} mg/dL · ${x.carbs} g · IOB ${x.iob} · Réduc. ${x.reduction}<br><strong>Dose : ${x.dose}</strong></div>`).join("");
+}
+function clearHistory(){localStorage.removeItem("bolus_history_v2");renderHistory()}
+
+loadSettings();renderHistory();calculate();
+</script>
+</body>
+</html>
